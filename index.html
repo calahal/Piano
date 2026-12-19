@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Sight-reading practice</title>
-<meta name="claude:search" content="A piano sight-reading trainer that makes a new short grand-staff piece at Grades 1 to 5, gives 30 seconds to study it, counts in, then listens through the microphone or a MIDI keyboard and scores the notes played. Notes turn green or red on the music afterwards, the piece can be played back, and past scores are kept. Similar to sight-reading flash cards or an exam practice tool.">
+<meta name="claude:search" content="A piano practice app with two modes. Sight-reading makes a new short grand-staff piece at Grades 1 to 5, gives 30 seconds to study it, then listens through the microphone or a MIDI keyboard and scores the notes played. Note names shows one note at a time on the stave; the player says its name aloud or taps a letter, against a 30-second clock, with a score at the end.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +30,11 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px
 #grades button{width:46px;background:var(--panel);font-weight:700}
 #grades button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .tools{display:flex;gap:6px}
+#views{display:flex;background:var(--panel);border-radius:14px;padding:4px;gap:4px}
+#views button{padding:0 16px;font-weight:700;min-height:40px;border-radius:10px;color:var(--soft)}
+#views button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+body.notes #grades,body.notes #modeChip,body.notes #bSet{display:none}
+.view{flex:1;display:flex;flex-direction:column}
 .tools button{padding:0 14px;background:var(--panel)}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:15px;padding:0 12px;border-radius:999px;background:var(--panel);min-height:36px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--soft)}
@@ -37,8 +42,9 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px
 <header>
   <div class="brand">
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="4" width="32" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 5v24M17 5v24M25 5v24" stroke="currentColor" stroke-width="2"/><rect x="6" y="5" width="5" height="14" fill="currentColor"/><rect x="14" y="5" width="5" height="14" fill="#d62839"/><rect x="22" y="5" width="5" height="14" fill="currentColor"/></svg>
-    Sight-reading practice
+    Piano practice
   </div>
+  <div id="views" role="tablist" aria-label="Mode"><button role="tab" data-v="read" aria-selected="true">Sight-reading</button><button role="tab" data-v="notes" aria-selected="false">Note names</button></div>
   <div id="grades" role="group" aria-label="Grade"><span>Grade</span></div>
   <div class="tools">
     <span class="chip" id="modeChip"><span class="dot"></span><span>Mic</span></span>
@@ -46,6 +52,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px
     <button id="bSet">Settings</button>
   </div>
 </header>
+<div id="vRead" class="view">
 
 <style>
 main{flex:1;display:flex;flex-direction:column;padding:14px max(16px,env(safe-area-inset-left)) 0;max-width:1240px;width:100%;margin:0 auto}
@@ -102,6 +109,69 @@ main{flex:1;display:flex;flex-direction:column;padding:14px max(16px,env(safe-ar
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
 <footer id="bar"></footer>
+</div>
+<style>
+#vNotes{max-width:900px;width:100%;margin:0 auto;padding:14px max(16px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom));gap:12px}
+.ntop{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.ntop .ring{width:72px;height:72px}
+.tally{display:flex;gap:10px;margin-inline-start:auto}
+.tally div{background:var(--panel);border-radius:14px;padding:6px 16px;text-align:center;font-size:14px;color:var(--soft)}
+.tally b{display:block;font-size:30px;line-height:1.1;color:var(--ink)}
+.tally .y b{color:var(--ok)}.tally .n b{color:var(--miss)}
+#nTitle{font-size:26px;font-weight:700;line-height:1.1}
+#nTitle small{display:block;font-size:15px;font-weight:400;color:var(--soft);margin-top:4px}
+#nPaper{position:relative;background:#fff;color:#111;border-radius:20px;border:1px solid var(--line);flex:1;min-height:470px;max-height:620px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#nStaff{width:min(100%,520px)}
+#nStaff svg{display:block}
+#nFb{position:absolute;inset:auto 0 14px;text-align:center;font-size:30px;font-weight:700;min-height:40px}
+#nFb.y{color:var(--ok)}#nFb.n{color:var(--miss)}
+#nPaper.flash-y{box-shadow:inset 0 0 0 6px var(--ok)}#nPaper.flash-n{box-shadow:inset 0 0 0 6px var(--miss)}
+#nStart,#nEnd{position:absolute;inset:0;overflow:auto;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;text-align:center}
+#nStart h2,#nEnd h2{margin:0;font-size:28px}
+#nStart p,#nEnd p{margin:0;color:#555;max-width:480px}
+.opts{display:grid;gap:10px;width:min(100%,520px);text-align:start}
+.opts label{font-size:14px;color:#555;display:block;margin-bottom:4px}
+.opts .seg button{flex:1 1 90px;background:#f1f1f1;color:#111;text-align:center;font-weight:700}
+.opts .seg button[aria-pressed=true]{background:#111;color:#fff}
+.endbig{font-size:72px;font-weight:700;line-height:1}
+.miss{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.miss span{background:#fde7ea;color:#a11a2b;border-radius:999px;padding:4px 12px;font-weight:700}
+#nHeard{min-height:26px;text-align:center;color:var(--soft);font-size:16px}
+#nHeard b{color:var(--ink)}
+#nKeys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+#nKeys button{min-height:64px;font-size:26px;font-weight:700;background:var(--panel)}
+#nKeys button:active{background:var(--ink);color:var(--bg)}
+#nAcc{display:flex;justify-content:center;gap:8px}
+#nAcc button{min-width:110px;background:var(--panel);font-size:18px;font-weight:700}
+#nAcc button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.nbar{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.mic{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--soft)}
+.mic i{width:10px;height:10px;border-radius:50%;background:var(--soft)}
+.mic.on i{background:var(--red);animation:pulse 1.2s infinite}
+</style>
+<div id="vNotes" class="view" hidden>
+  <div class="ntop">
+    <div class="ring"><svg width="72" height="72"><circle cx="36" cy="36" r="31" stroke="var(--line)" stroke-width="7" fill="none"/><circle id="nArc" cx="36" cy="36" r="31" stroke="var(--red)" stroke-width="7" fill="none" stroke-dasharray="194.8" stroke-dashoffset="0" stroke-linecap="round"/></svg><b id="nSecs">30</b></div>
+    <div id="nTitle">Name the note<small id="nSub">Say it out loud, or tap the letter</small></div>
+    <div class="tally"><div class="y"><b id="nYes">0</b>right</div><div class="n"><b id="nNo">0</b>wrong</div></div>
+  </div>
+  <div id="nPaper">
+    <div id="nStaff" aria-live="polite"></div>
+    <div id="nFb"></div>
+    <div id="nStart">
+      <h2>Note names</h2>
+      <p>A note appears on the stave. Say its name (like “C” or “F sharp”) or tap the letter. You have <span id="nLenTxt">30</span> seconds to get as many right as you can.</p>
+      <div class="opts" id="nOpts"></div>
+      <button class="btn go" id="nGo">Start</button>
+      <p id="nBest"></p>
+    </div>
+    <div id="nEnd" hidden></div>
+  </div>
+  <div id="nHeard"><span class="mic" id="nMic"><i></i>Voice off</span></div>
+  <div id="nAcc" hidden><button data-a="-1" aria-pressed="false">♭ flat</button><button data-a="1" aria-pressed="false">♯ sharp</button></div>
+  <div id="nKeys" aria-label="Note letters"></div>
+  <div class="nbar"><button class="btn" id="nStop" hidden>Stop</button></div>
+</div>
 
 <style>
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
@@ -122,7 +192,7 @@ select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;padding:0 
 .hrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
 .hrow .bar{height:22px;background:var(--panel);border-radius:6px;overflow:hidden;position:relative}
 .hrow .bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:6px}
-.hrow .bar span{position:absolute;left:8px;top:1px;font-size:13px;color:var(--soft);mix-blend-mode:difference;filter:invert(1)}
+.hrow .bar span{position:absolute;left:8px;top:1px;font-size:13px;color:#fff;mix-blend-mode:difference}
 .hrow b{text-align:end}
 .avg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .avg div{background:var(--panel);border-radius:12px;padding:8px 14px;font-size:14px;color:var(--soft)}
@@ -860,8 +930,232 @@ function openHistory(){
   const byG = {}; HIST.forEach(h => (byG[h.g] = byG[h.g]||[]).push(h.p));
   const avg = Object.keys(byG).sort().map(g => { const a = byG[g].slice(0,10); return `<div>Grade ${g}<b>${Math.round(a.reduce((s,x)=>s+x,0)/a.length)}%</b>last ${a.length}</div>`; }).join('');
   const rows = HIST.slice(0,30).map(h => `<div class="hrow"><span>${fmt(h.d)}</span><div class="bar"><i style="width:${h.p}%"></i><span>G${h.g} · ${esc(h.k)} · ${esc(h.t)}${h.m==='mic'?' · mic':''}</span></div><b>${h.p}%</b></div>`).join('');
-  sheet(`<h2>Scores</h2>${HIST.length ? `<p>Average of the last 10 goes at each grade</p><div class="avg">${avg}</div><h3>Recent goes</h3><div class="hist">${rows}</div><div class="row"><button class="btn" id="bClear">Clear scores</button><span></span></div>` : '<p style="font-size:17px">No scores yet. Finish a piece and your score will appear here.</p>'}`);
+  sheet(`<h2>Scores</h2>${HIST.length ? `<p>Average of the last 10 goes at each grade</p><div class="avg">${avg}</div><h3>Recent goes</h3><div class="hist">${rows}</div><div class="row"><button class="btn" id="bClear">Clear scores</button><span></span></div>` : '<p style="font-size:17px">No sight-reading scores yet.</p>'}`);
   const c = $('bClear'); if (c) c.onclick = () => { c.textContent = 'Tap again to clear'; c.onclick = () => { HIST = []; store.set('sr-history-v1', HIST); openHistory(); }; };
+  if (NHIST.length){
+    const lab = h => `${h.clef==='both'?'Both clefs':h.clef==='bass'?'Bass':'Treble'}${h.range==='ledger'?' + ledger':''}${h.acc?' · ♯♭':''} · ${h.len}s`;
+    const bests = {}; NHIST.forEach(h => { if (!bests[h.key] || h.yes > bests[h.key].yes) bests[h.key] = h; });
+    const max = Math.max(...NHIST.map(h=>h.yes), 1);
+    const html = `<h3>Note names: best scores</h3><div class="avg">${Object.values(bests).map(h => `<div>${esc(lab(h))}<b>${h.yes}</b>right</div>`).join('')}</div>
+      <h3>Recent note-name goes</h3><div class="hist">${NHIST.slice(0,20).map(h => `<div class="hrow"><span>${fmt(h.d)}</span><div class="bar"><i style="width:${Math.round(100*h.yes/max)}%"></i><span>${esc(lab(h))}</span></div><b>${h.yes}</b></div>`).join('')}</div>`;
+    document.querySelector('.sheet .row:last-child').insertAdjacentHTML('beforebegin', html);
+  }
+}
+
+/* ================= Note names game ================= */
+const NS = Object.assign({clef:'treble', range:'staff', acc:false, len:30, voice:true, sound:true}, store.get('sr-notes-settings-v1', {}));
+const saveNS = () => store.set('sr-notes-settings-v1', NS);
+let NHIST = store.get('sr-notes-v1', []);
+// diatonic note numbers (C4 = 28): on the stave includes the space just above and below
+const NRANGE = {treble:{staff:[29,39], ledger:[26,42]}, bass:{staff:[17,27], ledger:[14,30]}};
+// what speech recognition tends to write for each letter name
+const SAY = {
+  A:['a','ay','aye','eh','hey','ae','ey','ah'],
+  B:['b','be','bee','bea','pee','pea','p','bi'],
+  C:['c','see','sea','cee','si','sie','she','seed'],
+  D:['d','dee','de','di','tee','tea','dea'],
+  E:['e','ee','he','ea','eee','eh e'],
+  F:['f','ef','eff','if','eph','af','off'],
+  G:['g','gee','jee','ji','gi','jie','gy','jeep']
+};
+const SAYMAP = {}; for (const [L, ws] of Object.entries(SAY)) ws.forEach(w => SAYMAP[w] = L);
+function parseAll(text){
+  const t = (' '+String(text)+' ')
+    .replace(/♯/g,' sharp ').replace(/♭/g,' flat ')
+    .replace(/\b([a-g])#/gi,'$1 sharp ').replace(/#/g,' sharp ')
+    .toLowerCase()
+    .replace(/\b([a-g])(sharp|flat|natural)\b/g,'$1 $2')
+    .replace(/[^a-z\s]/g,' ');
+  const tk = t.split(/\s+/).filter(Boolean);
+  const found = [];
+  tk.forEach((w,i) => {
+    const L = SAYMAP[w]; if (!L) return;
+    const nx = tk[i+1] || '';
+    const acc = /^(sharp|sharps|shop|shark|sharpe)$/.test(nx) ? 1 : /^(flat|flats|flap|flatt)$/.test(nx) ? -1 : 0;
+    found.push({letter:L, acc});
+  });
+  return found;
+}
+const parseNote = text => { const a = parseAll(text); return a.length ? a[a.length-1] : null; };
+const nName = x => x.letter + (x.acc===1 ? '♯' : x.acc===-1 ? '♭' : '');
+const nSaid = (l,a) => l + (a===1 ? '♯' : a===-1 ? '♭' : '');
+function pickNote(prev){
+  const clef = NS.clef==='both' ? (Math.random()<.5 ? 'treble' : 'bass') : NS.clef;
+  const [lo, hi] = NRANGE[clef][NS.range];
+  let n, tries = 0;
+  do { n = lo + Math.floor(Math.random()*(hi-lo+1)); } while (prev && prev.clef===clef && Math.abs(n-prev.n)<1 && tries++<20);
+  const l = mod(n,7); let acc = 0;
+  if (NS.acc && Math.random()<.35){
+    acc = Math.random()<.5 ? 1 : -1;
+    if ((acc===1 && (l===2||l===6)) || (acc===-1 && (l===0||l===3))) acc = -acc;   // no E♯, B♯, C♭, F♭
+  }
+  return {clef, n, acc, letter:LET[l], midi: 12*(Math.floor(n/7)+1) + LPC[l] + acc};
+}
+function drawNote(x, colour){
+  const l = mod(x.n,7), o = Math.floor(x.n/7);
+  let p = LET[l]; p = o>=5 ? p.toLowerCase() + "'".repeat(o-5) : p + ','.repeat(4-o);
+  const a = x.acc===1 ? '^' : x.acc===-1 ? '_' : '';
+  ABCJS.renderAbc('nStaff', `X:1\nM:none\nL:1/1\nK:C clef=${x.clef}\nx/4 ${a}${p} x/4\n`,
+    {responsive:'resize', add_classes:true, staffwidth:170, paddingtop:34, paddingbottom:34, paddingleft:12, paddingright:12});
+  if (colour) document.querySelectorAll('#nStaff .abcjs-note, #nStaff .abcjs-note path').forEach(e => e.setAttribute('fill', colour));
+  $('nStaff').setAttribute('aria-label', `${x.clef} clef note`);
+}
+
+let NG = null, rec = null, recWanted = false, consumed = 0, lastFull = '', judgeT = null, accSel = 0;
+const SRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+function setMic(on, text){ $('nHeard').innerHTML = `<span class="mic${on?' on':''}" id="nMic"><i></i>${esc(text)}</span>`; }
+function showHeard(t){ $('nHeard').innerHTML = `<span class="mic on" id="nMic"><i></i>Listening</span> &nbsp;Heard: <b>${esc(t.slice(-30))}</b>`; }
+function startVoice(){
+  if (!NS.voice){ setMic(false, 'Voice off: tap the letters'); return; }
+  if (!SRec){ setMic(false, 'Voice isn’t available in this browser: tap the letters'); return; }
+  try {
+    rec = new SRec(); rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
+  } catch(e){ setMic(false, 'Voice isn’t available here: tap the letters'); return; }
+  consumed = 0; lastFull = '';
+  rec.onresult = e => {
+    let full = ''; for (let i=0; i<e.results.length; i++) full += e.results[i][0].transcript + ' ';
+    const fin = e.results[e.results.length-1].isFinal;
+    lastFull = full;
+    const hits = parseAll(full);                 // count note names heard, so rewrites of earlier words don't re-answer
+    if (hits.length < consumed) consumed = hits.length;
+    if (!NG || !NG.running || NG.lock){ consumed = hits.length; return; }
+    const words = full.trim().split(/\s+/).slice(-2).join(' ');
+    if (words) showHeard(words);
+    const fresh = hits.slice(consumed);
+    clearTimeout(judgeT);
+    if (fresh.length){
+      const hit = fresh[fresh.length-1];
+      const wait = (NS.acc && !hit.acc && !fin) ? (NG.cur && NG.cur.acc ? 650 : 350) : 0;   // give time for "sharp"/"flat" to arrive
+      judgeT = setTimeout(() => { const h = parseAll(lastFull); consumed = h.length; const last = h[h.length-1] || hit; answer(last.letter, last.acc); }, wait);
+    }
+  };
+  rec.onerror = ev => {
+    if (ev.error==='not-allowed' || ev.error==='service-not-allowed'){
+      recWanted = false;
+      setMic(false, 'Voice is blocked: allow the microphone and turn on Siri & Dictation, or tap the letters');
+    }
+  };
+  rec.onend = () => {
+    if (recWanted && NG && NG.running){ consumed = 0; lastFull = ''; try { rec.start(); } catch(e){} }
+    else setMic(false, NS.voice ? 'Voice off' : 'Voice off: tap the letters');
+  };
+  recWanted = true;
+  try { rec.start(); setMic(true, 'Listening: say the note name'); }
+  catch(e){ setMic(false, 'Voice couldn’t start: tap the letters'); }
+}
+function stopVoice(){ recWanted = false; clearTimeout(judgeT); if (rec){ try { rec.abort(); } catch(e){} rec = null; } }
+
+function nOptions(){
+  const o = (key, label, opts) => `<div><label>${label}</label><div class="seg" data-k="${key}">${opts.map(([v,t]) => `<button data-v="${v}" aria-pressed="${String(NS[key])===String(v)}">${t}</button>`).join('')}</div></div>`;
+  $('nOpts').innerHTML =
+    o('clef','Clef',[['treble','Treble'],['bass','Bass'],['both','Both']]) +
+    o('range','Notes',[['staff','On the stave'],['ledger','Plus ledger lines']]) +
+    o('acc','Sharps and flats',[[false,'Off'],[true,'On']]) +
+    o('len','Time',[[30,'30 seconds'],[60,'60 seconds']]) +
+    o('voice','Answer by',[[true,'Voice + buttons'],[false,'Buttons only']]);
+  $('nOpts').querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const k = sg.dataset.k, v = b.dataset.v;
+    NS[k] = v==='true' ? true : v==='false' ? false : /^\d+$/.test(v) ? +v : v; saveNS();
+    sg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x===b)));
+    nIdleInfo();
+  }));
+  nIdleInfo();
+}
+const nKey = () => `${NS.clef}|${NS.range}|${NS.acc?1:0}|${NS.len}`;
+function nIdleInfo(){
+  const best = NHIST.filter(h => h.key===nKey()).reduce((m,h) => Math.max(m,h.yes), 0);
+  $('nBest').textContent = best ? `Best with these settings: ${best} right` : '';
+  $('nLenTxt').textContent = NS.len;
+  $('nSecs').textContent = NS.len; $('nArc').setAttribute('stroke-dashoffset','0');
+  $('nAcc').hidden = !NS.acc;
+}
+function nKeysInit(){
+  $('nKeys').innerHTML = 'CDEFGAB'.split('').map(l => `<button data-l="${l}" aria-label="${l}">${l}</button>`).join('');
+  $('nKeys').querySelectorAll('button').forEach(b => b.onclick = () => { answer(b.dataset.l, accSel); });
+  $('nAcc').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const a = +b.dataset.a; accSel = accSel===a ? 0 : a;
+    $('nAcc').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.a===accSel)));
+  });
+}
+function clearAcc(){ accSel = 0; $('nAcc').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed','false')); }
+
+function nStart(){
+  audio();
+  NG = {running:true, lock:false, yes:0, no:0, cur:null, missed:[], t0:performance.now(), timers:[]};
+  $('nStart').hidden = true; $('nEnd').hidden = true; $('nStop').hidden = false;
+  $('nYes').textContent = 0; $('nNo').textContent = 0;
+  startVoice();
+  nNext();
+  const tick = () => {
+    if (!NG || !NG.running) return;
+    const left = NS.len - (performance.now()-NG.t0)/1000;
+    if (left <= 0){ nFinish(); return; }
+    $('nSecs').textContent = Math.ceil(left);
+    $('nArc').setAttribute('stroke-dashoffset', String(194.8*(1-left/NS.len)));
+    NG.timers.push(setTimeout(tick, 100));
+  };
+  tick();
+}
+function nNext(){
+  if (!NG || !NG.running) return;
+  NG.cur = pickNote(NG.cur);
+  drawNote(NG.cur);
+  $('nFb').textContent = ''; $('nFb').className = ''; $('nPaper').className = '';
+  consumed = parseAll(lastFull).length; clearAcc();
+  NG.lock = false;
+}
+function answer(letter, acc){
+  if (!NG || !NG.running || NG.lock || !NG.cur) return;
+  NG.lock = true; clearTimeout(judgeT);
+  const c = NG.cur, ok = letter===c.letter && (acc|0)===(c.acc|0);
+  if (ok) NG.yes++; else { NG.no++; NG.missed.push(c); }
+  $('nYes').textContent = NG.yes; $('nNo').textContent = NG.no;
+  const fb = $('nFb');
+  fb.className = ok ? 'y' : 'n';
+  fb.textContent = ok ? `Yes! ${nName(c)}` : `No: you said ${nSaid(letter, acc|0)}, it's ${nName(c)}`;
+  $('nPaper').className = ok ? 'flash-y' : 'flash-n';
+  drawNote(c, ok ? '#1f9d55' : '#d62839');
+  if (NS.sound){ try { tone(c.midi, audio().currentTime + .02, .5, .2); } catch(e){} }
+  NG.timers.push(setTimeout(nNext, ok ? 600 : 1500));
+}
+function nFinish(){
+  if (!NG) return;
+  NG.running = false; NG.timers.forEach(clearTimeout); stopVoice(); setMic(false, 'Voice off');
+  $('nStop').hidden = true; $('nSecs').textContent = 0; $('nArc').setAttribute('stroke-dashoffset','194.8');
+  const tot = NG.yes + NG.no, pct = tot ? Math.round(100*NG.yes/tot) : 0;
+  const prevBest = NHIST.filter(h => h.key===nKey()).reduce((m,h) => Math.max(m,h.yes), 0);
+  NHIST.unshift({d:Date.now(), key:nKey(), clef:NS.clef, range:NS.range, acc:NS.acc, len:NS.len, yes:NG.yes, no:NG.no});
+  NHIST = NHIST.slice(0,200); store.set('sr-notes-v1', NHIST);
+  const seen = {}, miss = NG.missed.filter(m => { const k = nName(m)+m.clef+m.n; return seen[k] ? false : (seen[k] = 1); });
+  const msg = NG.yes > prevBest && NG.yes > 0 ? 'New best!' : pct>=90 ? 'Brilliant!' : pct>=70 ? 'Well done!' : tot ? 'Keep practising!' : 'No answers that time';
+  const e = $('nEnd'); e.hidden = false;
+  e.innerHTML = `<h2>${esc(msg)}</h2><div class="endbig">${NG.yes}</div><p>notes right in ${NS.len} seconds${tot ? ` · ${pct}% of ${tot} answers` : ''}</p>
+    ${miss.length ? `<p>Ones to practise:</p><div class="miss">${miss.slice(0,10).map(m => `<span>${nName(m)} ${m.clef==='bass'?'(bass)':'(treble)'}</span>`).join('')}</div>` : ''}
+    <div class="nbar"><button class="btn" id="nChange">Change settings</button><button class="btn go" id="nAgain">Play again</button></div>`;
+  $('nAgain').onclick = nStart;
+  $('nChange').onclick = () => { e.hidden = true; $('nStart').hidden = false; nIdleInfo(); };
+  $('nFb').textContent = ''; $('nPaper').className = '';
+  NG = null;
+}
+function nStopGame(){ if (NG){ NG.running = false; NG.timers.forEach(clearTimeout); NG = null; } stopVoice(); $('nStop').hidden = true; $('nEnd').hidden = true; $('nStart').hidden = false; $('nFb').textContent=''; $('nPaper').className=''; nIdleInfo(); setMic(false,'Voice off'); }
+
+function setView(v){
+  if (v==='notes' && (state==='playing' || state==='countin')) return;
+  S.view = v; saveS();
+  document.body.classList.toggle('notes', v==='notes');
+  $('vRead').hidden = v!=='read'; $('vNotes').hidden = v!=='notes';
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v===v)));
+  try { history.replaceState(null, '', v==='notes' ? '#notes' : location.pathname + location.search); } catch(e){}
+  if (v==='notes'){ stopSound(); if (state==='prep') setState('idle'); drawNote({clef: NS.clef==='bass'?'bass':'treble', n: NS.clef==='bass'?20:30, acc:0, letter:'C'}); }
+  else nStopGame();
+}
+function initNotes(){
+  nOptions(); nKeysInit();
+  $('nGo').onclick = nStart;
+  $('nStop').onclick = nFinish;
+  document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
+  addEventListener('keydown', e => { if (S.view==='notes' && NG && /^[a-g]$/i.test(e.key)) answer(e.key.toUpperCase(), accSel); });
+  addEventListener('hashchange', () => setView(location.hash==='#notes' ? 'notes' : 'read'));
 }
 
 /* ---------- boot ---------- */
@@ -872,7 +1166,9 @@ $('bHist').onclick = openHistory;
 $('modeChip').onclick = openSettings;
 window.addEventListener('resize', () => { if (state!=='result') return; });
 
-window.SR = {generate, buildAbc, expected, scoreMidi, analyseAudio, detectOnsets, get P(){return P;}, get E(){return E;}, colourNotes, newPiece};
+initNotes();
+if (location.hash==='#notes' || (S.view==='notes' && !location.hash)) setTimeout(() => setView('notes'), 0);
+window.SR = {parseNote, pickNote, answer, get NG(){return NG;}, generate, buildAbc, expected, scoreMidi, analyseAudio, detectOnsets, get P(){return P;}, get E(){return E;}, colourNotes, newPiece};
 if (window.ABCJS) newPiece();
 else $('coverText').textContent = 'The music library could not load. Check the internet connection and reload.';
 }
